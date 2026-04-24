@@ -1,0 +1,19 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fraud-retrainer
+  namespace: fraud-detection
+spec:
+  schedule: "0 3 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: fraud-retrainer
+              image: IMAGE_URI_PLACEHOLDER
+              command: ["python", "-m", "pipelines.training_pipeline", "--retrain-if-needed"]
+              envFrom:
+                - configMapRef:
+                    name: fraud-app-config

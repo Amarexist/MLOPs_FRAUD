@@ -1,0 +1,55 @@
+project:
+  name: fraud-detection-mlops
+  random_state: 42
+
+data:
+  source_url: https://raw.githubusercontent.com/Mo-Khalifa96/Transaction-Fraud-Detection/main/FraudData_sampled.csv
+  raw_path: data/raw/transactions.csv
+  processed_dir: data/processed
+  validation_report: data/processed/validation_report.json
+  train_path: data/processed/train.csv
+  validation_path: data/processed/validation.csv
+  test_path: data/processed/test.csv
+  train_features_path: data/processed/train_features.csv
+  validation_features_path: data/processed/validation_features.csv
+  test_features_path: data/processed/test_features.csv
+  reference_path: data/processed/reference_features.csv
+
+model:
+  target: isFraud
+  model_dir: models/saved_models
+  model_path: models/saved_models/fraud_model.joblib
+  threshold_path: models/saved_models/threshold.json
+  metrics_path: models/saved_models/metrics.json
+  live_predictions_path: monitoring/live_predictions.jsonl
+
+training:
+  test_size: 0.20
+  validation_size: 0.10
+  fraud_threshold_metric: f1
+
+mlflow:
+  tracking_uri: file:./mlruns
+  experiment_name: fraud_detection_realtime
+
+kafka:
+  bootstrap_servers: localhost:9092
+  input_topic: transactions
+  output_topic: fraud_predictions
+  consumer_group: fraud-detector
+  producer_interval_seconds: 0.25
+
+api:
+  host: 0.0.0.0
+  port: 8000
+
+monitoring:
+  drift_report_path: monitoring/drift_report.json
+  psi_threshold: 0.20
+  retrain_min_new_rows: 500
+
+aws:
+  region: us-east-1
+  ecr_repository: fraud-detection-api
+  eks_cluster_name: fraud-detection-cluster
+  k8s_namespace: fraud-detection

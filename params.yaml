@@ -1,0 +1,11 @@
+model:
+  n_estimators: 300
+  max_depth: 12
+  min_samples_leaf: 2
+  min_samples_split: 4
+  class_weight: balanced_subsample
+
+evaluation:
+  threshold_grid_start: 0.10
+  threshold_grid_stop: 0.95
+  threshold_grid_step: 0.05

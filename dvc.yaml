@@ -1,0 +1,66 @@
+stages:
+  ingest:
+    cmd: python -m src.ingestion.ingest
+    deps:
+      - config/config.yaml
+      - src/ingestion/ingest.py
+    outs:
+      - data/raw/transactions.csv
+
+  validate:
+    cmd: python -m src.validation.validate
+    deps:
+      - config/config.yaml
+      - data/raw/transactions.csv
+      - src/validation/validate.py
+    outs:
+      - data/processed/validation_report.json
+
+  preprocess:
+    cmd: python -m src.preprocessing.preprocess
+    deps:
+      - config/config.yaml
+      - data/raw/transactions.csv
+      - src/preprocessing/preprocess.py
+    outs:
+      - data/processed/train.csv
+      - data/processed/validation.csv
+      - data/processed/test.csv
+
+  featurize:
+    cmd: python -m src.features.feature_engineering
+    deps:
+      - config/config.yaml
+      - data/processed/train.csv
+      - data/processed/validation.csv
+      - data/processed/test.csv
+      - src/features/feature_engineering.py
+    outs:
+      - data/processed/train_features.csv
+      - data/processed/validation_features.csv
+      - data/processed/test_features.csv
+      - data/processed/reference_features.csv
+
+  train:
+    cmd: python -m src.training.train
+    deps:
+      - config/config.yaml
+      - params.yaml
+      - data/processed/train_features.csv
+      - data/processed/validation_features.csv
+      - data/processed/test_features.csv
+      - src/training/train.py
+    outs:
+      - models/saved_models/fraud_model.joblib
+      - models/saved_models/threshold.json
+
+  evaluate:
+    cmd: python -m src.training.evaluate
+    deps:
+      - config/config.yaml
+      - data/processed/test_features.csv
+      - models/saved_models/fraud_model.joblib
+      - models/saved_models/threshold.json
+      - src/training/evaluate.py
+    metrics:
+      - models/saved_models/metrics.json

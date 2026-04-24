@@ -1,0 +1,126 @@
+name: ci-cd
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+env:
+  PYTHON_VERSION: "3.11"
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+jobs:
+  test-and-train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run ingestion and training pipeline
+        run: |
+          python -m src.ingestion.ingest --force --limit 10000
+          python -m src.validation.validate
+          python -m src.preprocessing.preprocess
+          python -m src.features.feature_engineering
+          python -m src.training.train
+          python -m src.training.evaluate
+
+      - name: Run unit tests
+        run: pytest -q
+
+      - name: Build Docker image
+        run: docker build -t fraud-detection:${{ github.sha }} .
+
+      - name: Upload model artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fraud-model-artifacts
+          path: |
+            models/saved_models
+            data/processed/validation_report.json
+
+  deploy-to-aws:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.AWS_ROLE_ARN != '' && vars.ECR_REPOSITORY != '' && vars.EKS_CLUSTER_NAME != ''
+    needs: test-and-train
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t $REGISTRY/$REPOSITORY:$IMAGE_TAG .
+          docker push $REGISTRY/$REPOSITORY:$IMAGE_TAG
+          echo "IMAGE_URI=$REGISTRY/$REPOSITORY:$IMAGE_TAG" >> $GITHUB_ENV
+
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --name ${{ vars.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Deploy manifests
+        run: |
+          kubectl apply -f k8s/namespace.yaml
+          kubectl apply -f k8s/configmap.yaml
+          kubectl apply -f k8s/api-service.yaml
+          sed "s|IMAGE_URI_PLACEHOLDER|$IMAGE_URI|g" k8s/api-deployment.yaml | kubectl apply -f -
+          sed "s|IMAGE_URI_PLACEHOLDER|$IMAGE_URI|g" k8s/consumer-deployment.yaml | kubectl apply -f -
+          sed "s|IMAGE_URI_PLACEHOLDER|$IMAGE_URI|g" k8s/retrain-cronjob.yaml | kubectl apply -f -
+          kubectl rollout status deployment/fraud-api -n fraud-detection --timeout=180s
+
+  scheduled-retraining:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Retrain if drift or fresh data warrants it
+        run: python -m pipelines.training_pipeline --force-ingest

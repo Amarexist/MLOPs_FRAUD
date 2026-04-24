@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fraud-consumer
+  namespace: fraud-detection
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fraud-consumer
+  template:
+    metadata:
+      labels:
+        app: fraud-consumer
+    spec:
+      containers:
+        - name: fraud-consumer
+          image: IMAGE_URI_PLACEHOLDER
+          command: ["python", "-m", "src.streaming.consumer"]
+          envFrom:
+            - configMapRef:
+                name: fraud-app-config

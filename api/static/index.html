@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fraud Detection Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"></div>
+  <main class="page">
+    <header class="hero panel">
+      <div class="hero-top">
+        <p class="eyebrow">MLOps Fraud Detection</p>
+        <span id="api-status" class="status status-loading">Checking API...</span>
+      </div>
+      <h1>Real-Time Transaction Risk Scoring</h1>
+      <p class="subtitle">Score a transaction in seconds using your trained fraud model. Use presets for fast demo flows, or enter your own transaction values.</p>
+      <div class="preset-row" role="group" aria-label="Quick scenarios">
+        <button type="button" class="chip" data-scenario="normal">Typical Transaction</button>
+        <button type="button" class="chip" data-scenario="suspicious">Suspicious Transfer</button>
+      </div>
+    </header>
+
+    <section class="panel">
+      <form id="prediction-form" class="form-grid" novalidate>
+        <label>
+          <span>Step</span>
+          <input type="number" name="step" min="0" required value="10" />
+          <small>Time step in the transaction stream.</small>
+        </label>
+
+        <label>
+          <span>Type</span>
+          <select name="type" required>
+            <option value="TRANSFER" selected>TRANSFER</option>
+            <option value="CASH_OUT">CASH_OUT</option>
+            <option value="CASH_IN">CASH_IN</option>
+            <option value="PAYMENT">PAYMENT</option>
+            <option value="DEBIT">DEBIT</option>
+          </select>
+          <small>TRANSFER and CASH_OUT are usually higher risk.</small>
+        </label>
+
+        <label>
+          <span>Amount</span>
+          <input type="number" name="amount" min="0" step="0.01" required value="245000" />
+          <small>Transaction amount to be evaluated.</small>
+        </label>
+
+        <label>
+          <span>Old Balance Org</span>
+          <input type="number" name="oldbalanceOrg" min="0" step="0.01" required value="250000" />
+        </label>
+
+        <label>
+          <span>New Balance Orig</span>
+          <input type="number" name="newbalanceOrig" min="0" step="0.01" required value="5000" />
+          <small>Expected balance after transaction from origin.</small>
+        </label>
+
+        <label>
+          <span>Old Balance Dest</span>
+          <input type="number" name="oldbalanceDest" min="0" step="0.01" required value="1000" />
+        </label>
+
+        <label>
+          <span>New Balance Dest</span>
+          <input type="number" name="newbalanceDest" min="0" step="0.01" required value="246000" />
+          <small>Expected balance after transaction to destination.</small>
+        </label>
+
+        <p id="inline-warning" class="inline-warning" hidden></p>
+
+        <div class="actions">
+          <button type="button" id="sample-btn" class="ghost">Load Suspicious Sample</button>
+          <button type="submit" id="submit-btn">Predict Fraud Risk</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="result" id="result-card" hidden>
+      <div class="result-head">
+        <h2>Prediction Result</h2>
+        <span id="risk-badge" class="badge">Low Risk</span>
+      </div>
+      <div class="score-wrap">
+        <div id="score-ring" class="score-ring" style="--score: 0">
+          <span id="fraud-probability">0.00%</span>
+        </div>
+        <p id="result-insight" class="insight">Risk interpretation appears here after scoring.</p>
+      </div>
+      <p id="raw-prediction" class="muted"></p>
+    </section>
+
+    <section id="error-card" class="error" hidden></section>
+    <p class="footnote">Tip: During demo, start with Typical Transaction, then switch to Suspicious Transfer to show score difference.</p>
+  </main>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fraud-app-config
+  namespace: fraud-detection
+data:
+  KAFKA_BOOTSTRAP_SERVERS: b-1.<your-msk-cluster>.amazonaws.com:9092
+  MLFLOW_TRACKING_URI: http://mlflow.fraud-detection.svc.cluster.local:5000
+  LIVE_PREDICTIONS_PATH: /app/monitoring/live_predictions.jsonl
