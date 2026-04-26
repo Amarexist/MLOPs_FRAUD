@@ -12,6 +12,23 @@ const inlineWarningEl = document.getElementById("inline-warning");
 const apiStatusEl = document.getElementById("api-status");
 const presetButtons = document.querySelectorAll("[data-scenario]");
 
+function resolveApiBaseUrl() {
+  const configured = window.localStorage.getItem("fraudApiBaseUrl");
+  if (configured) {
+    return configured.replace(/\/$/, "");
+  }
+
+  const isFileProtocol = window.location.protocol === "file:";
+  const isFastApiOrigin = window.location.protocol.startsWith("http") && window.location.port === "8000";
+  return isFileProtocol || !isFastApiOrigin ? "http://localhost:8000" : "";
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
+
+function apiUrl(path) {
+  return `${API_BASE_URL}${path}`;
+}
+
 function setError(message) {
   errorCard.textContent = message;
   errorCard.hidden = false;
@@ -29,7 +46,7 @@ function setApiStatus(text, stateClass) {
 
 async function checkApiStatus() {
   try {
-    const response = await fetch("/health");
+    const response = await fetch(apiUrl("/health"));
     if (!response.ok) {
       throw new Error("Health check failed");
     }
@@ -148,7 +165,7 @@ form.addEventListener("submit", async (event) => {
   form.setAttribute("aria-busy", "true");
 
   try {
-    const response = await fetch("/predict", {
+    const response = await fetch(apiUrl("/predict"), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.middleware.cors import CORSMiddleware 
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from api.schema import PredictionResponse, TransactionRequest
@@ -25,11 +26,18 @@ def create_app(
     )
 
     app = FastAPI(title="Fraud Detection API", version="0.1.0")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
     @app.get("/", include_in_schema=False)
-    def home() -> FileResponse:
-        return FileResponse(static_dir / "index.html")
+    def home() -> RedirectResponse:
+        return RedirectResponse(url="/static/index.html")
 
     @app.get("/health")
     def health() -> dict[str, str]:
